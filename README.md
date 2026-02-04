@@ -24,7 +24,8 @@ Lead4ward template by:
 2. Set Info_Sheet dropdowns
 3. Run macro: MakeCampusFiles_FromGrowthTemplate_XLSX
 4. Choose output folder
-5. Share resulting .xlsx files with campuses
+5. Output naming: Local Assessment - Campus.xlsx
+6. Share resulting .xlsx files with campuses
 
 ## Notes
 - Macro reads dropdown values; code does not need updating when lists change
