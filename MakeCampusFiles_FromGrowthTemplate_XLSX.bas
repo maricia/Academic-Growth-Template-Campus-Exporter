@@ -107,11 +107,11 @@ Sub MakeCampusFiles_FromGrowthTemplate_XLSX()
         Application.Calculation = xlCalculationAutomatic
         Application.CalculateFullRebuild
 
-        Dim safeName As String
-        safeName = MakeSafeFileName(CStr(key))
+        Dim fileBase As String
+        fileBase = BuildOutputFileBase(localChoice, CStr(key))  'Local dropdown + Campus
 
         Dim finalPath As String
-        finalPath = outFolder & "\" & safeName & ".xlsx"
+        finalPath = outFolder & "\" & fileBase & ".xlsx"
         finalPath = GetNonOverwritingPath(finalPath)
 
         wbTemp.SaveAs fileName:=finalPath, FileFormat:=xlOpenXMLWorkbook
@@ -192,5 +192,18 @@ Private Function GetNonOverwritingPath(ByVal fullPath As String) As String
     Loop
 
     GetNonOverwritingPath = candidate
+End Function
+
+Private Function BuildOutputFileBase(ByVal localAssessment As String, ByVal campus As String) As String
+    Dim s As String
+    s = Trim$(CStr(localAssessment)) & " - " & Trim$(CStr(campus))
+
+    'Make filename safe
+    s = MakeSafeFileName(s)
+
+    'Optional: keep filenames from getting ridiculous
+    If Len(s) > 180 Then s = Left$(s, 180)
+
+    BuildOutputFileBase = s
 End Function
 
