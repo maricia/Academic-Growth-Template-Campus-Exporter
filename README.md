@@ -1,4 +1,6 @@
 # Academic Growth Template – Campus Exporter
+⚠️ This repository contains VBA automation code only.
+No student data, district data, or proprietary templates are included.
 
 ## What this does
 Automates the creation of campus-level Academic Growth files from the
