@@ -1,4 +1,3 @@
-Attribute VB_Name = "Module1"
 Option Explicit
 
 Public Sub Split_Interim_Template_ByCampus_ToCampusFolders_MATCHED()
@@ -30,31 +29,22 @@ Public Sub Split_Interim_Template_ByCampus_ToCampusFolders_MATCHED()
     Set skipped = New Collection
     
     '==============================
-    ' Build BASE FILE NAME
+    ' Build BASE FILE NAME (prevent Spanish/English overwrite)
     '==============================
     Dim testName As String
-    Dim parts() As String
+    Dim langTag As String
     
-    baseName = Trim(CStr(wsInfo.Range("B6").Value))   'ex: Grade 4 Math
+    baseName = Trim$(CStr(wsInfo.Range("B6").Value))   'ex: Grade 4 Math
     If Len(baseName) = 0 Then
         MsgBox "Info_Sheet!B6 is blank. Please enter the file name before running the macro.", vbExclamation
         GoTo CleanExit
     End If
     
-    testName = Trim(CStr(wsInfo.Range("B2").Value))   'contains Spanish or not
+    testName = Trim$(CStr(wsInfo.Range("B2").Value))   'ex: "... Math Spanish ...", or "... English 2 EOC ..."
+    langTag = GetLanguageTag(testName)                 'returns "Spanish", "English", or ""
     
-    'If Spanish, inject "Spanish" after the grade
-    If ContainsSpanish(testName) Then
-        parts = Split(baseName, " ")
-        
-        'Expected format: Grade 4 Math
-        If UBound(parts) >= 2 Then
-            baseName = parts(0) & " " & parts(1) & " Spanish " & _
-                       Join(Application.Index(parts, Evaluate("ROW(3:" & UBound(parts) + 1 & ")")), " ")
-        Else
-            'Fallback safety
-            baseName = baseName & " Spanish"
-        End If
+    If Len(langTag) > 0 Then
+        baseName = baseName & " " & langTag
     End If
     
     '==============================
@@ -79,7 +69,7 @@ Public Sub Split_Interim_Template_ByCampus_ToCampusFolders_MATCHED()
     'list_actual campuses (Column C)
     lastRow = wsLA.Cells(wsLA.Rows.Count, 3).End(xlUp).Row
     For r = 3 To lastRow
-        campus = Trim(CStr(wsLA.Cells(r, 3).Value))
+        campus = Trim$(CStr(wsLA.Cells(r, 3).Value))
         If Len(campus) > 0 Then
             If Not dictA.Exists(campus) Then dictA.Add campus, 1
         End If
@@ -88,7 +78,7 @@ Public Sub Split_Interim_Template_ByCampus_ToCampusFolders_MATCHED()
     'list_predicted campuses (Column C)
     lastRow = wsLP.Cells(wsLP.Rows.Count, 3).End(xlUp).Row
     For r = 3 To lastRow
-        campus = Trim(CStr(wsLP.Cells(r, 3).Value))
+        campus = Trim$(CStr(wsLP.Cells(r, 3).Value))
         If Len(campus) > 0 Then
             If Not dictP.Exists(campus) Then dictP.Add campus, 1
         End If
@@ -136,7 +126,7 @@ Public Sub Split_Interim_Template_ByCampus_ToCampusFolders_MATCHED()
         copyWB.Worksheets("C_stu_grps").Range("O3").Value = campus
         On Error GoTo 0
         
-        'Filter lists
+        'Filter lists (Row 2 is headers)
         FilterCampus copyWB.Worksheets("list_actual"), campus
         FilterCampus copyWB.Worksheets("list_predicted"), campus
         
@@ -175,8 +165,21 @@ End Sub
 ' Helpers
 '==================================================
 
-Private Function ContainsSpanish(ByVal s As String) As Boolean
-    ContainsSpanish = (InStr(1, s, "spanish", vbTextCompare) > 0)
+Private Function GetLanguageTag(ByVal s As String) As String
+    Dim t As String
+    t = LCase$(Trim$(s))
+    
+    'Your real examples:
+    'English: "... Interim English 2 EOC Assessment ..."
+    'Spanish: "... Interim Math Spanish Assessment, Grade 4 ..."
+    If InStr(1, t, "spanish", vbTextCompare) > 0 Then
+        GetLanguageTag = "Spanish"
+    ElseIf InStr(1, t, "interim english", vbTextCompare) > 0 _
+        Or InStr(1, t, " english ", vbTextCompare) > 0 Then
+        GetLanguageTag = "English"
+    Else
+        GetLanguageTag = vbNullString
+    End If
 End Function
 
 Private Function NextAvailablePath(ByVal fullPath As String) As String
@@ -188,8 +191,8 @@ Private Function NextAvailablePath(ByVal fullPath As String) As String
         Exit Function
     End If
     
-    ext = Mid(fullPath, InStrRev(fullPath, "."))
-    base = Left(fullPath, Len(fullPath) - Len(ext))
+    ext = Mid$(fullPath, InStrRev(fullPath, "."))
+    base = Left$(fullPath, Len(fullPath) - Len(ext))
     
     n = 1
     Do
@@ -203,8 +206,10 @@ Private Sub EnsureFolderExists(ByVal folderPath As String)
 End Sub
 
 Private Sub FilterCampus(ByVal ws As Worksheet, ByVal campus As String)
+    Dim lastRow As Long, lastCol As Long
     Dim rng As Range
     
+    'Clear any existing filter
     If ws.AutoFilterMode Then
         On Error Resume Next
         ws.ShowAllData
@@ -212,8 +217,18 @@ Private Sub FilterCampus(ByVal ws As Worksheet, ByVal campus As String)
         ws.AutoFilterMode = False
     End If
     
-    Set rng = ws.Range("A2").CurrentRegion
+    'Headers are on row 2
+    lastRow = ws.Cells(ws.Rows.Count, "C").End(xlUp).Row
+    lastCol = ws.Cells(2, ws.Columns.Count).End(xlToLeft).Column
+    
+    If lastRow < 2 Or lastCol < 1 Then Exit Sub
+    
+    Set rng = ws.Range(ws.Cells(2, 1), ws.Cells(lastRow, lastCol))
     rng.AutoFilter Field:=3, Criteria1:=campus
+    
+    'Helps the saved file open with headers in view
+    ws.Activate
+    ws.Range("A2").Select
 End Sub
 
 Private Sub WriteSkipLog(ByVal rootFolder As String, ByVal baseName As String, ByVal skipped As Collection)
@@ -240,9 +255,10 @@ Private Function CleanFileName(ByVal s As String) As String
     For i = LBound(bad) To UBound(bad)
         s = Replace(s, bad(i), "_")
     Next i
-    s = Trim(s)
+    s = Trim$(s)
     If Len(s) = 0 Then s = "Campus"
     CleanFileName = s
 End Function
+
 
 
